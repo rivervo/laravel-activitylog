@@ -188,6 +188,8 @@ pub fn configure() -> ApplicationBuilder {
     configure_with(provider())
 }
 
+laravel::db::migrations!(fn migrations = "tests/database/migrations");
+
 pub fn configure_with(provider: ActivitylogServiceProvider) -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -198,7 +200,7 @@ pub fn configure_with(provider: ActivitylogServiceProvider) -> ApplicationBuilde
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
-        .with_migrations(laravel::db::migrations!("tests/database/migrations"))
+        .with_migrations(migrations())
         .refresh_database()
 }
 
