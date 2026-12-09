@@ -6,6 +6,7 @@ use std::sync::{Arc, PoisonError};
 use futures_util::future::BoxFuture;
 use http::request::Parts;
 use laravel::auth::{Auth, Authenticatable};
+use laravel::axum::extract::FromRequestParts;
 use laravel::http::{Middleware, Next, Request, Response};
 use laravel::model::Model;
 use serde::Serialize;
@@ -15,15 +16,15 @@ use crate::model_ref::ModelRef;
 use crate::state::{DefaultCauser, state};
 
 /// Finds the default causer of a request.
-pub(crate) type RememberUser = fn(&Parts) -> BoxFuture<'_, laravel::Result<DefaultCauser>>;
+pub(crate) type RememberUser = fn(&mut Parts) -> BoxFuture<'_, laravel::Result<DefaultCauser>>;
 
 /// The default causer of a request: its logged-in `U`, loaded when an activity first needs it.
-pub(crate) fn remember_user<U>(parts: &Parts) -> BoxFuture<'_, laravel::Result<DefaultCauser>>
+pub(crate) fn remember_user<U>(parts: &mut Parts) -> BoxFuture<'_, laravel::Result<DefaultCauser>>
 where
     U: Authenticatable + Model + Serialize,
 {
     Box::pin(async move {
-        let auth = Auth::<U>::of(parts).await?;
+        let auth = Auth::<U>::from_request_parts(parts, &()).await?;
         let causer: DefaultCauser = Arc::new(move || {
             let auth = auth.clone();
             Box::pin(async move { Ok(auth.user().await?.as_ref().map(ModelRef::of)) })
@@ -45,9 +46,9 @@ impl Middleware for ActivitylogMiddleware {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let request = match self.remember_user {
             Some(remember_user) => {
-                let (parts, body) = request.into_http().into_parts();
+                let (mut parts, body) = request.into_http().into_parts();
 
-                if let Ok(causer) = remember_user(&parts).await {
+                if let Ok(causer) = remember_user(&mut parts).await {
                     *state().default_causer.lock().unwrap_or_else(PoisonError::into_inner) = Some(causer);
                 }
 
