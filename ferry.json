@@ -1,0 +1,11 @@
+{
+  "ports": "spatie/laravel-activitylog",
+  "parity": "partial",
+  "missing": [
+    "Logging restores of soft-deleted models (restored event, include_soft_deleted_subjects)",
+    "Logging model events other than created, updated and deleted (e.g. retrieved)",
+    "Subjects and causers with non-integer (UUID or string) keys",
+    "Custom activity model (activity_model setting)",
+    "Macros on the activity logger"
+  ]
+}
